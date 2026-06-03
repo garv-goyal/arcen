@@ -1,0 +1,25 @@
+arcen:
+  # Path to the .osm file to load on startup (relative to working directory).
+  # Example: data/manhattan.osm
+  osm-file: "data/manhattan.osm"
+
+spring:
+  application:
+    name: arcen-backend
+
+  # ── Database – uncomment in Phase 4 when PostgreSQL is set up ──
+  # datasource:
+  #   url: jdbc:postgresql://localhost:5432/arcen
+
+  task:
+    scheduling:
+      pool:
+        size: 2   # Thread pool for @Scheduled (sim tick + future jobs)
+
+server:
+  port: 8080
+
+logging:
+  level:
+    com.arcen: DEBUG
+    root: INFO

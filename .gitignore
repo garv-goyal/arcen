@@ -1,0 +1,30 @@
+# ── macOS ─────────────────────────────────────────────────────────────────────
+.DS_Store
+
+# ── Data files (too large for GitHub) ────────────────────────────────────────
+*.osm
+*.pbf
+
+# ── Java / Maven ──────────────────────────────────────────────────────────────
+arcen-backend/target/
+*.class
+*.jar
+*.war
+
+# ── Next.js / Node ────────────────────────────────────────────────────────────
+arcen-frontend/node_modules/
+arcen-frontend/.next/
+arcen-frontend/out/
+arcen-frontend/.vercel
+arcen-frontend/next-env.d.ts
+arcen-frontend/*.tsbuildinfo
+
+# ── Environment variables ─────────────────────────────────────────────────────
+.env
+.env.local
+.env.production
+.env*.local
+
+# ── Misc ──────────────────────────────────────────────────────────────────────
+npm-debug.log*
+*.pem

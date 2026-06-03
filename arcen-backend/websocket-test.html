@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>OmniPath – WebSocket Test</title>
+  <style>
+    body { font-family: monospace; background: #0d1117; color: #c9d1d9; padding: 20px; }
+    h2 { color: #58a6ff; }
+    button {
+      background: #238636; color: white; border: none;
+      padding: 8px 16px; margin: 4px; cursor: pointer;
+      border-radius: 4px; font-size: 14px;
+    }
+    button.red   { background: #da3633; }
+    button.blue  { background: #1f6feb; }
+    button.grey  { background: #30363d; }
+    #log {
+      margin-top: 20px; background: #161b22; padding: 12px;
+      border-radius: 6px; height: 400px; overflow-y: auto;
+      border: 1px solid #30363d; font-size: 12px; line-height: 1.6;
+    }
+    .ts   { color: #8b949e; }
+    .info { color: #58a6ff; }
+    .data { color: #56d364; }
+    .err  { color: #f85149; }
+    #stats {
+      margin-top: 12px; background: #161b22; padding: 12px;
+      border-radius: 6px; border: 1px solid #30363d;
+      display: flex; gap: 24px;
+    }
+    .stat-label { color: #8b949e; font-size: 11px; }
+    .stat-value { color: #e6edf3; font-size: 18px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h2>🗺️ OmniPath WebSocket Test Client</h2>
+
+  <!-- Controls -->
+  <div>
+    <button onclick="connect()"  class="blue">🔌 Connect</button>
+    <button onclick="disconnect()" class="grey">⛔ Disconnect</button>
+    <button onclick="sendCmd({type:'START'})" >▶ Start Sim</button>
+    <button onclick="sendCmd({type:'PAUSE'})" class="grey">⏸ Pause</button>
+    <button onclick="sendCmd({type:'SPAWN', count:50})">🚗 Spawn 50</button>
+    <button onclick="sendCmd({type:'SET_TARGET', count:200})">🎯 Target 200</button>
+    <button onclick="sendCmd({type:'CLEAR'})" class="red">🗑 Clear All</button>
+    <button onclick="clearLog()" class="grey">🧹 Clear Log</button>
+  </div>
+
+  <!-- Live stats bar -->
+  <div id="stats">
+    <div>
+      <div class="stat-label">STATUS</div>
+      <div class="stat-value" id="statConn">Disconnected</div>
+    </div>
+    <div>
+      <div class="stat-label">ACTIVE VEHICLES</div>
+      <div class="stat-value" id="statVehicles">—</div>
+    </div>
+    <div>
+      <div class="stat-label">FRAMES / SEC</div>
+      <div class="stat-value" id="statFps">—</div>
+    </div>
+    <div>
+      <div class="stat-label">LAST UPDATE</div>
+      <div class="stat-value" id="statTime">—</div>
+    </div>
+  </div>
+
+  <!-- Message log -->
+  <div id="log"></div>
+
+  <!-- STOMP.js from CDN (no npm needed) -->
+  <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js"></script>
+  <script>
+    let client = null;
+    let frameCount = 0;
+    let fpsTimer = null;
+
+    function connect() {
+      if (client && client.connected) {
+        log('Already connected.', 'info');
+        return;
+      }
+
+      client = new StompJs.Client({
+        brokerURL: 'ws://localhost:8080/ws',
+        reconnectDelay: 3000,
+        onConnect: () => {
+          log('✅ Connected to OmniPath WebSocket server', 'info');
+          document.getElementById('statConn').textContent = 'Connected';
+
+          // Subscribe to vehicle position broadcasts
+          client.subscribe('/topic/vehicles', (msg) => {
+            const payload = JSON.parse(msg.body);
+            frameCount++;
+
+            // Update stats bar (don't log every frame — that's thousands/sec!)
+            document.getElementById('statVehicles').textContent = payload.count;
+            document.getElementById('statTime').textContent =
+              new Date().toLocaleTimeString();
+
+            // Log only the first 3 frames for confirmation
+            if (frameCount <= 3) {
+              const sample = payload.vehicles.slice(0, 2);
+              log(`Frame #${frameCount}: ${payload.count} vehicles. Sample: ${JSON.stringify(sample)}`, 'data');
+            }
+          });
+
+          // Count FPS every second
+          fpsTimer = setInterval(() => {
+            document.getElementById('statFps').textContent = frameCount;
+            frameCount = 0;
+          }, 1000);
+
+          log('📡 Subscribed to /topic/vehicles', 'info');
+        },
+        onDisconnect: () => {
+          log('🔌 Disconnected', 'err');
+          document.getElementById('statConn').textContent = 'Disconnected';
+          clearInterval(fpsTimer);
+        },
+        onStompError: (frame) => {
+          log(`STOMP error: ${frame.headers.message}`, 'err');
+        }
+      });
+
+      client.activate();
+      log('Connecting to ws://localhost:8080/ws …', 'info');
+    }
+
+    function disconnect() {
+      if (client) {
+        client.deactivate();
+        clearInterval(fpsTimer);
+        document.getElementById('statConn').textContent = 'Disconnected';
+        document.getElementById('statFps').textContent = '—';
+      }
+    }
+
+    function sendCmd(command) {
+      if (!client || !client.connected) {
+        log('Not connected. Click "Connect" first.', 'err');
+        return;
+      }
+      client.publish({
+        destination: '/app/control',
+        body: JSON.stringify(command)
+      });
+      log(`→ Sent: ${JSON.stringify(command)}`, 'info');
+    }
+
+    function log(msg, cls = '') {
+      const el = document.getElementById('log');
+      const ts = new Date().toLocaleTimeString();
+      el.innerHTML += `<div><span class="ts">[${ts}]</span> <span class="${cls}">${msg}</span></div>`;
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function clearLog() {
+      document.getElementById('log').innerHTML = '';
+    }
+  </script>
+</body>
+</html>
